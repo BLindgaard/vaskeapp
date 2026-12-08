@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b3d91">
+<title>Pladescanner – Vaskehal</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&display=swap">
+<style>
+/* Arbejdsværktøj til vaskehal: store knapper, høj kontrast, ét trin ad gangen */
+:root {
+  --bg: #e8ebef; --surface: #fff; --fg: #121518; --muted: #5a636d; --line: #cfd5dc;
+  --accent: #0b3d91; --accent-fg: #fff; --accent-soft: #e3ebf8;
+  --ok: #17703f; --ok-soft: #e3f3ea; --warn: #9a5200; --warn-soft: #fbefdf; --bad: #b3261e; --bad-soft: #fbe5e3;
+  --plate-red: #c8102e; --eu: #0a3d91; --gold: #ffcc00;
+  --plate: "Saira Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #101316; --surface: #1b1f24; --fg: #eef1f4; --muted: #9aa4ae; --line: #2f353d;
+  --accent: #6b9cf5; --accent-fg: #0a1222; --accent-soft: #1d2a42;
+  --ok: #5fc58d; --ok-soft: #173023; --warn: #f2a85a; --warn-soft: #36270f; --bad: #f2877f; --bad-soft: #3a1b19;
+  color-scheme: dark } }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 17px/1.45 var(--body);
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { font: 700 28px/1 var(--plate); letter-spacing: .02em; margin: 0; }
+h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0; font-weight: 650; }
+.steps { display: flex; gap: 6px; }
+.steps span { width: 28px; height: 6px; border-radius: 3px; background: var(--line); }
+.steps span.on { background: var(--accent); }
+.banner { padding: 10px 14px; border-radius: 12px; font-size: 15px; background: var(--warn-soft); color: var(--warn); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+button { font: inherit; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.big { min-height: 76px; width: 100%; border: 0; border-radius: 16px; background: var(--accent); color: var(--accent-fg);
+  font-weight: 650; font-size: 20px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.big svg { width: 30px; height: 30px; }
+.btn { min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-weight: 550; padding: 0 16px; }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row > * { flex: 1 1 140px; }
+.link { background: none; border: 0; color: var(--accent); font-weight: 550; padding: 6px 0; text-align: left; }
+input, textarea { font: inherit; width: 100%; min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); padding: 10px 14px; }
+label.f { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--muted); font-weight: 550; }
+.hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.status { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.spin { width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: sp .8s linear infinite; flex: none; }
+@keyframes sp { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+.err { background: var(--bad-soft); color: var(--bad); padding: 12px 14px; border-radius: 12px; font-size: 15px; }
+.warn { background: var(--warn-soft); color: var(--warn); padding: 12px 14px; border-radius: 12px; font-size: 15px; }
+.muted { color: var(--muted); font-size: 15px; margin: 0; }
+.photo { width: 100%; max-height: 200px; object-fit: contain; border-radius: 10px; background: var(--bg); display: block; }
+
+/* Dansk nummerplade */
+.plate { display: flex; align-items: stretch; background: #fff; color: #111; border: 3px solid var(--plate-red); border-radius: 7px; overflow: hidden; height: 58px; }
+.plate.foreign { border-color: #222; }
+.plate .eu { width: 34px; background: var(--eu); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 6px 0 4px; flex: none; }
+.plate .eu svg { width: 20px; height: 20px; }
+.plate .eu b { font: 700 13px/1 var(--plate); }
+.plate input { flex: 1; min-width: 0; border: 0; border-radius: 0; background: #fff; color: #111; text-align: center; min-height: 0;
+  font: 700 38px/1 var(--plate); letter-spacing: .05em; text-transform: uppercase; padding: 0 6px; }
+.plate .x { border: 0; background: #f1f1f1; color: #444; width: 44px; font-size: 18px; flex: none; }
+.plates { display: flex; flex-direction: column; gap: 10px; }
+.plate-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); margin-top: -4px; }
+.chip { font-size: 13px; font-weight: 650; padding: 2px 9px; border-radius: 999px; }
+.chip.høj { background: var(--ok-soft); color: var(--ok); } .chip.middel { background: var(--warn-soft); color: var(--warn); } .chip.lav { background: var(--bad-soft); color: var(--bad); }
+
+/* Kunder */
+.kunder { display: flex; flex-direction: column; gap: 8px; }
+.kunde { text-align: left; width: 100%; border: 2px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--fg); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.kunde.valgt { border-color: var(--accent); background: var(--accent-soft); }
+.kunde b { font-size: 18px; }
+.kunde small { color: var(--muted); font-size: 14px; }
+.kunde .note { color: var(--warn); font-size: 14px; font-weight: 550; }
+
+/* Varer */
+.opt { display: flex; align-items: center; gap: 12px; border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; cursor: pointer; background: var(--surface); }
+.opt input { width: 24px; height: 24px; min-height: 0; accent-color: var(--accent); flex: none; margin: 0; }
+.opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.opt .nr { font: 700 15px var(--plate); color: var(--muted); min-width: 36px; }
+.fixed { display: flex; gap: 12px; padding: 4px 14px; color: var(--muted); font-size: 15px; }
+.fixed .nr { font: 700 15px var(--plate); min-width: 36px; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper button { width: 52px; height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: 24px; }
+.stepper output { font: 700 28px var(--plate); min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.done { text-align: center; align-items: center; }
+.done .tick { width: 72px; height: 72px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; }
+.done .tick svg { width: 40px; height: 40px; }
+.done .nr { font: 700 40px/1 var(--plate); letter-spacing: .03em; }
+.lines { width: 100%; text-align: left; border-collapse: collapse; font-size: 15px; }
+.lines td { padding: 8px 0; border-top: 1px solid var(--line); }
+.lines td:first-child { font: 700 15px var(--plate); color: var(--muted); width: 48px; }
+.lines td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 12px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Pladescanner</h1>
+    <div class="steps" id="steps" aria-hidden="true"><span></span><span></span><span></span></div>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+
+  <!-- Login -->
+  <section id="v-login" class="card" hidden>
+    <h2>Log ind</h2>
+    <form id="loginForm" class="row" autocomplete="off">
+      <label class="f" style="flex-basis:100%">Kode
+        <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
+      </label>
+      <button class="btn primary" type="submit">Log ind</button>
+    </form>
+    <div id="loginErr" class="err" hidden></div>
+  </section>
+
+  <!-- Trin 1: plade -->
+  <section id="v-scan" hidden>
+    <div class="wrap" style="gap:12px">
+      <input id="cam" class="hidden-input" type="file" accept="image/*" capture="environment">
+      <input id="pick" class="hidden-input" type="file" accept="image/*">
+      <button id="shoot" class="big" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span id="shootLabel">Scan nummerplade</span>
+      </button>
+      <div class="row">
+        <button id="choose" class="btn" type="button">Vælg billede</button>
+        <button id="manual" class="btn" type="button">Skriv plade</button>
+      </div>
+
+      <div class="card" id="readCard" hidden>
+        <img id="photo" class="photo" alt="Seneste billede" hidden>
+        <div id="readStatus" class="status" hidden><span class="spin"></span><span>Aflæser pladen…</span></div>
+        <div id="readErr" class="err" hidden></div>
+        <div id="readNote" class="warn" hidden></div>
+        <div class="plates" id="plates"></div>
+        <button id="addPlate" class="link" type="button" hidden>+ Tilføj trailer-plade</button>
+      </div>
+
+      <div class="card" id="custCard" hidden>
+        <h2>Kunde</h2>
+        <div id="custStatus" class="muted"></div>
+        <div class="kunder" id="matches"></div>
+        <div class="row">
+          <button id="searchToggle" class="btn" type="button">Søg kunde</button>
+          <button id="createToggle" class="btn" type="button">Opret ny kunde</button>
+        </div>
+        <div id="searchBox" hidden>
+          <label class="f">Kundenavn
+            <input id="q" type="search" autocomplete="off" placeholder="Fx Meilby">
+          </label>
+          <div class="kunder" id="results" style="margin-top:8px"></div>
+        </div>
+        <form id="createForm" hidden style="display:flex;flex-direction:column;gap:10px">
+          <label class="f">Firmanavn *<input id="c-navn" required></label>
+          <label class="f">CVR-nummer<input id="c-cvr" inputmode="numeric"></label>
+          <label class="f">Adresse<input id="c-adresse"></label>
+          <div class="row">
+            <label class="f" style="flex:0 1 110px">Postnr.<input id="c-postnr" inputmode="numeric"></label>
+            <label class="f">By<input id="c-by"></label>
+          </div>
+          <label class="f">Faktura-mail<input id="c-email" type="email"></label>
+          <div id="createErr" class="err" hidden></div>
+          <button class="btn primary" type="submit" id="createBtn">Opret kunde i Xena</button>
+        </form>
+      </div>
+
+      <button id="toOrder" class="big" type="button" hidden>Videre til ordre</button>
+    </div>
+  </section>
+
+  <!-- Trin 2: ordre -->
+  <section id="v-order" hidden>
+    <div class="wrap" style="gap:12px">
+      <div class="card">
+        <h2>Ordre til</h2>
+        <div class="kunde valgt" id="orderCust"></div>
+        <div class="muted" id="orderPlates"></div>
+        <button class="link" type="button" id="backToScan">← Ret plade eller kunde</button>
+      </div>
+      <div class="card">
+        <h2>Vask</h2>
+        <div class="kunder" id="washList"></div>
+        <h2>Tilvalg</h2>
+        <div class="kunder" id="extraList"></div>
+        <h2>Kommer altid med</h2>
+        <div id="fixedList"></div>
+      </div>
+      <div class="card">
+        <h2>Antal</h2>
+        <div class="stepper">
+          <button type="button" id="minus" aria-label="Færre">−</button>
+          <output id="qty">1</output>
+          <button type="button" id="plus" aria-label="Flere">+</button>
+        </div>
+        <label class="f">Bemærkning (valgfri)<input id="note" maxlength="200" placeholder="Fx chaufførens navn"></label>
+      </div>
+      <div id="orderErr" class="err" hidden></div>
+      <button id="createOrder" class="big" type="button">Opret ordre i Xena</button>
+    </div>
+  </section>
+
+  <!-- Trin 3: færdig -->
+  <section id="v-done" hidden>
+    <div class="wrap" style="gap:12px">
+      <div class="card done">
+        <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <div class="muted" id="doneLabel">Salgsordre oprettet</div>
+        <div class="nr" id="doneNr"></div>
+        <div id="doneCust" style="font-weight:600"></div>
+        <table class="lines" id="doneLines"></table>
+        <div id="doneWarn" class="warn" hidden style="text-align:left;width:100%"></div>
+      </div>
+      <button id="next" class="big" type="button">Scan næste lastbil</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); kids.forEach((k) => e.append(k)); return e; };
+  const s = { varer: null, plader: [], kunde: null, kandidater: [], tilfoejer: false };
+
+  async function api(sti, opts = {}) {
+    const res = await fetch(sti, { ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) }, credentials: "same-origin" });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && sti !== "/api/login") { vis("login"); throw new Error("Log ind igen."); }
+    if (!res.ok) throw Object.assign(new Error(data.fejl || `Fejl ${res.status}`), { data });
+    return data;
+  }
+
+  function vis(v) {
+    for (const n of ["login", "scan", "order", "done"]) $("v-" + n).hidden = n !== v;
+    const trin = { scan: 1, order: 2, done: 3 }[v] || 0;
+    [...$("steps").children].forEach((sp, i) => sp.classList.toggle("on", i < trin));
+    scrollTo({ top: 0 });
+  }
+
+  // ---------- start ----------
+  async function init() {
+    const ses = await api("/api/session");
+    s.varer = ses.varer;
+    const b = [];
+    if (ses.demo) b.push("Demo: ikke koblet på Xena endnu. Koden er 1234, og data er eksempler.");
+    else if (ses.toerKoersel) b.push("Tørkørsel: der skrives ikke noget i Xena.");
+    if (ses.demoAflaes && !ses.demo) b.push("Pladeaflæsning er ikke sat op endnu.");
+    $("banner").hidden = !b.length; $("banner").textContent = b.join(" ");
+    vis(ses.loggetInd ? "scan" : "login");
+  }
+  $("loginForm").onsubmit = async (e) => {
+    e.preventDefault(); $("loginErr").hidden = true;
+    try { await api("/api/login", { method: "POST", body: JSON.stringify({ pin: $("pin").value }) }); $("pin").value = ""; vis("scan"); }
+    catch (err) { $("loginErr").hidden = false; $("loginErr").textContent = err.message; }
+  };
+
+  // ---------- billede ----------
+  function nedskaler(fil, maks = 1600) {
+    return new Promise((ok, fejl) => {
+      const img = new Image();
+      img.onload = () => {
+        const f = Math.min(1, maks / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * f); c.height = Math.round(img.height * f);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        ok(c.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => fejl(new Error("Billedet kunne ikke åbnes."));
+      img.src = URL.createObjectURL(fil);
+    });
+  }
+  $("shoot").onclick = () => $("cam").click();
+  $("choose").onclick = () => $("pick").click();
+  for (const id of ["cam", "pick"]) $(id).onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) scan(f); };
+
+  async function scan(fil) {
+    const tilfoej = s.tilfoejer; s.tilfoejer = false; opdaterKnap();
+    $("readCard").hidden = false; $("readErr").hidden = true; $("readNote").hidden = true;
+    $("readStatus").hidden = false; $("shoot").disabled = true;
+    try {
+      const data = await nedskaler(fil);
+      $("photo").src = data; $("photo").hidden = false;
+      const r = await api("/api/aflaes", { method: "POST", body: JSON.stringify({ billede: data }) });
+      if (!r.plader.length) throw new Error(r.note || "Der blev ikke fundet nogen nummerplade. Gå tættere på og prøv igen.");
+      if (r.note) { $("readNote").hidden = false; $("readNote").textContent = r.note; }
+      if (!tilfoej) { s.plader = []; s.kunde = null; }
+      for (const p of r.plader) if (!s.plader.some((x) => x.plade === p.plade)) s.plader.push(p);
+      tegnPlader(); vurderKunder();
+    } catch (err) {
+      $("readErr").hidden = false; $("readErr").textContent = err.message;
+    } finally { $("readStatus").hidden = true; $("shoot").disabled = false; }
+  }
+
+  $("manual").onclick = () => {
+    $("readCard").hidden = false; $("photo").hidden = true; $("readErr").hidden = true; $("readNote").hidden = true;
+    s.plader.push({ plade: "", visning: "", land: "DK", sikkerhed: null, kunder: [] });
+    tegnPlader();
+    const inputs = $("plates").querySelectorAll("input"); inputs[inputs.length - 1]?.focus();
+  };
+  $("addPlate").onclick = () => { s.tilfoejer = true; opdaterKnap(); $("cam").click(); };
+  function opdaterKnap() { $("shootLabel").textContent = s.tilfoejer ? "Scan trailer-plade" : "Scan nummerplade"; }
+
+  const stjerner = (() => { let g = ""; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g += `<circle cx="${(10 + 7 * Math.cos(a)).toFixed(2)}" cy="${(10 + 7 * Math.sin(a)).toFixed(2)}" r="1.2"/>`; } return `<svg viewBox="0 0 20 20" fill="#ffcc00" aria-hidden="true">${g}</svg>`; })();
+
+  function tegnPlader() {
+    const box = $("plates"); box.textContent = "";
+    s.plader.forEach((p, i) => {
+      const wrap = el("div");
+      const plate = el("div", { className: "plate" + (p.land && p.land !== "DK" ? " foreign" : "") });
+      const eu = el("div", { className: "eu", innerHTML: stjerner }); eu.append(el("b", { textContent: (p.land || "DK").slice(0, 3) }));
+      const inp = el("input", { value: p.visning || p.plade, autocapitalize: "characters", spellcheck: false, ariaLabel: "Nummerplade " + (i + 1) });
+      let t;
+      inp.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+        try { const r = await api("/api/plade?p=" + encodeURIComponent(inp.value)); Object.assign(p, { plade: r.plade, visning: r.visning, kunder: r.kunder }); vurderKunder(); } catch {}
+      }, 400); };
+      const x = el("button", { className: "x", type: "button", textContent: "✕", ariaLabel: "Fjern plade" });
+      x.onclick = () => { s.plader.splice(i, 1); tegnPlader(); vurderKunder(); };
+      plate.append(eu, inp, x);
+      wrap.append(plate);
+      if (p.sikkerhed) {
+        const tekst = { høj: "Sikker aflæsning", middel: "Tjek pladen", lav: "Usikker – tjek pladen" }[p.sikkerhed] || "";
+        const meta = el("div", { className: "plate-meta" }, el("span", { textContent: i === 0 ? "Trækker" : "Trailer" }), el("span", { className: "chip " + p.sikkerhed, textContent: tekst }));
+        meta.style.marginTop = "6px"; wrap.append(meta);
+      }
+      box.append(wrap);
+    });
+    $("addPlate").hidden = !s.plader.length;
+  }
+
+  // ---------- kunde ----------
+  function kundeKort(k, valgt, onclick) {
+    const b = el("button", { type: "button", className: "kunde" + (valgt ? " valgt" : "") });
+    b.append(el("b", { textContent: k.navn || "Ukendt navn" }));
+    const info = [k.nummer ? "Kunde " + k.nummer : null, k.adresse, k.antal ? `${k.antal} tidligere ordre${k.antal > 1 ? "r" : ""} med pladen` : null].filter(Boolean).join(" · ");
+    if (info) b.append(el("small", { textContent: info }));
+    if (k.note) b.append(el("span", { className: "note", textContent: k.note }));
+    if (onclick) b.onclick = onclick;
+    return b;
+  }
+
+  async function vurderKunder() {
+    const fundet = new Map();
+    for (const p of s.plader) for (const k of p.kunder || []) {
+      const e = fundet.get(k.partnerId) || { id: k.partnerId, navn: k.navn, antal: 0 };
+      e.antal += k.antal; fundet.set(k.partnerId, e);
+    }
+    s.kandidater = [...fundet.values()].sort((a, b) => b.antal - a.antal);
+    $("custCard").hidden = !s.plader.length;
+    if (!s.plader.length) { $("toOrder").hidden = true; return; }
+    if (!s.kunde && s.kandidater.length === 1) await vaelg(s.kandidater[0].id, s.kandidater[0]);
+    tegnKunder();
+  }
+
+  function tegnKunder() {
+    const m = $("matches"); m.textContent = "";
+    if (s.kandidater.length === 0 && !s.kunde) {
+      $("custStatus").textContent = "Pladen er ikke set på tidligere ordrer. Søg kunden frem, eller opret en ny.";
+    } else if (s.kandidater.length > 1 && !s.kunde) {
+      $("custStatus").textContent = "Pladen er brugt af flere kunder. Vælg den rigtige:";
+    } else $("custStatus").textContent = s.kandidater.some((k) => k.id === s.kunde?.id) ? "Fundet ud fra pladen:" : "Valgt kunde:";
+    const liste = [...s.kandidater];
+    if (s.kunde && !liste.some((k) => k.id === s.kunde.id)) liste.unshift(s.kunde);
+    for (const k of liste) {
+      const fuld = s.kunde && s.kunde.id === k.id ? { ...k, ...s.kunde } : k;
+      m.append(kundeKort(fuld, s.kunde?.id === k.id, () => vaelg(k.id, k)));
+    }
+    $("toOrder").hidden = !s.kunde;
+  }
+
+  async function vaelg(id, grund) {
+    s.kunde = { ...grund, id };
+    tegnKunder();
+    try { const d = await api("/api/kunde/" + id); s.kunde = { ...grund, ...d, id, antal: grund.antal }; tegnKunder(); } catch {}
+  }
+
+  $("searchToggle").onclick = () => { $("searchBox").hidden = !$("searchBox").hidden; $("createForm").hidden = true; if (!$("searchBox").hidden) $("q").focus(); };
+  $("createToggle").onclick = () => { $("createForm").hidden = !$("createForm").hidden; $("searchBox").hidden = true; if (!$("createForm").hidden) $("c-navn").focus(); };
+  let st;
+  $("q").oninput = () => { clearTimeout(st); st = setTimeout(async () => {
+    const r = $("results"); const q = $("q").value.trim();
+    if (q.length < 2) { r.textContent = ""; return; }
+    r.textContent = "";
+    r.append(el("div", { className: "status" }, el("span", { className: "spin" }), el("span", { textContent: "Søger…" })));
+    try {
+      const d = await api("/api/soeg?q=" + encodeURIComponent(q));
+      r.textContent = "";
+      if (!d.kunder.length) r.append(el("p", { className: "muted", textContent: "Ingen kunder fundet. Opret kunden i stedet." }));
+      for (const k of d.kunder) r.append(kundeKort(k, false, () => { $("searchBox").hidden = true; $("q").value = ""; r.textContent = ""; vaelg(k.id, k); }));
+    } catch (err) { r.textContent = ""; r.append(el("div", { className: "err", textContent: err.message })); }
+  }, 350); };
+
+  $("createForm").onsubmit = async (e) => {
+    e.preventDefault(); $("createErr").hidden = true; $("createBtn").disabled = true;
+    const v = (id) => $("c-" + id).value.trim();
+    try {
+      const k = await api("/api/kunde", { method: "POST", body: JSON.stringify({ navn: v("navn"), cvr: v("cvr"), adresse: v("adresse"), postnr: v("postnr"), by: v("by"), email: v("email") }) });
+      $("createForm").reset(); $("createForm").hidden = true;
+      s.kunde = k; tegnKunder();
+    } catch (err) { $("createErr").hidden = false; $("createErr").textContent = err.message; }
+    finally { $("createBtn").disabled = false; }
+  };
+
+  // ---------- ordre ----------
+  $("toOrder").onclick = () => {
+    $("orderCust").textContent = "";
+    $("orderCust").append(el("b", { textContent: s.kunde.navn }));
+    if (s.kunde.adresse) $("orderCust").append(el("small", { textContent: s.kunde.adresse }));
+    if (s.kunde.note) $("orderCust").append(el("span", { className: "note", textContent: s.kunde.note }));
+    $("orderPlates").textContent = "Plader: " + (s.plader.filter((p) => p.plade).map((p) => p.visning || p.plade).join(" + ") || "ingen");
+    tegnVarer(); $("orderErr").hidden = true; vis("order");
+  };
+  $("backToScan").onclick = () => vis("scan");
+
+  function tegnVarer() {
+    const w = $("washList"); w.textContent = "";
+    s.varer.vask.forEach((v, i) => {
+      const l = el("label", { className: "opt" });
+      l.append(el("input", { type: "radio", name: "vask", value: v.varenr, checked: i === 0 }), el("span", { className: "nr", textContent: v.varenr }), el("span", { textContent: v.tekst }));
+      w.append(l);
+    });
+    const x = $("extraList"); x.textContent = "";
+    s.varer.tilvalg.forEach((v) => {
+      const l = el("label", { className: "opt" });
+      l.append(el("input", { type: "checkbox", name: "tilvalg", value: v.varenr }), el("span", { className: "nr", textContent: v.varenr }), el("span", { textContent: v.tekst }));
+      x.append(l);
+    });
+    x.previousElementSibling.hidden = x.hidden = !s.varer.tilvalg.length;
+    const f = $("fixedList"); f.textContent = "";
+    s.varer.altid.forEach((v) => f.append(el("div", { className: "fixed" }, el("span", { className: "nr", textContent: v.varenr }), el("span", { textContent: v.tekst }))));
+    $("qty").value = "1";
+  }
+  $("minus").onclick = () => { $("qty").value = String(Math.max(1, +$("qty").value - 1)); };
+  $("plus").onclick = () => { $("qty").value = String(Math.min(99, +$("qty").value + 1)); };
+
+  $("createOrder").onclick = async () => {
+    const btn = $("createOrder"); btn.disabled = true; btn.textContent = "Opretter ordre…"; $("orderErr").hidden = true;
+    try {
+      const r = await api("/api/ordre", { method: "POST", body: JSON.stringify({
+        partnerId: s.kunde.id, partnerNavn: s.kunde.navn,
+        plader: s.plader.map((p) => p.plade).filter(Boolean),
+        vask: document.querySelector("input[name=vask]:checked")?.value,
+        tilvalg: [...document.querySelectorAll("input[name=tilvalg]:checked")].map((i) => i.value),
+        antal: +$("qty").value, note: $("note").value.trim(),
+      }) });
+      $("doneLabel").textContent = r.toerKoersel ? "Tørkørsel – intet er skrevet i Xena" : "Salgsordre oprettet";
+      $("doneNr").textContent = r.ordrenummer;
+      $("doneCust").textContent = s.kunde.navn;
+      const t = $("doneLines"); t.textContent = "";
+      for (const l of r.linjer) t.append(el("tr", {}, el("td", { textContent: l.varenr }), el("td", { textContent: l.tekst }), el("td", { textContent: l.antal + " stk" })));
+      $("doneWarn").hidden = !r.advarsler.length; $("doneWarn").textContent = r.advarsler.join(" ");
+      vis("done");
+    } catch (err) {
+      $("orderErr").hidden = false; $("orderErr").textContent = err.message;
+    } finally { btn.disabled = false; btn.textContent = "Opret ordre i Xena"; }
+  };
+
+  $("next").onclick = () => {
+    Object.assign(s, { plader: [], kunde: null, kandidater: [] });
+    $("plates").textContent = ""; $("readCard").hidden = true; $("custCard").hidden = true; $("toOrder").hidden = true;
+    $("photo").hidden = true; $("note").value = ""; $("searchBox").hidden = true; $("createForm").hidden = true;
+    vis("scan");
+  };
+
+  init().catch((e) => { $("banner").hidden = false; $("banner").textContent = "Kunne ikke starte: " + e.message; });
+})();
+</script>
+</body>
+</html>

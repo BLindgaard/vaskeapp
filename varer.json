@@ -1,0 +1,13 @@
+{
+  "_forklaring": "Varenumre som de står i Xena. 'vask' er de vasketyper medarbejderen vælger imellem (én pr. ordre). 'altid' kommer automatisk med på alle ordrer. 'tilvalg' kan krydses af. Kender du varens interne Xena-id, kan du skrive det i 'xenaId', ellers slår appen varenummeret op.",
+  "vask": [
+    { "varenr": "10", "tekst": "Vask af Trækker + Trailer" }
+  ],
+  "altid": [
+    { "varenr": "53", "tekst": "Miljø Tillæg" },
+    { "varenr": "53b", "tekst": "EnergiTillæg" }
+  ],
+  "tilvalg": [
+    { "varenr": "24", "tekst": "Kemi tillæg B (Norges Rens/Stål ALU)" }
+  ]
+}

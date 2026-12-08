@@ -1,0 +1,9 @@
+{
+  "name": "Pladescanner – Vaskehal",
+  "short_name": "Pladescanner",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e8ebef",
+  "theme_color": "#0b3d91",
+  "icons": [{ "src": "/ikon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
